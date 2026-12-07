@@ -25,15 +25,15 @@ Versions stay in `0.x` until every item in [Live verification](#live-verificatio
 2. Bump the version without creating a tag: `npm version <patch|minor|major> --no-git-tag-version`.
 3. Run `npm run check` locally.
 4. Commit (`chore: release vX.Y.Z`), open a pull request, and wait for **CI** and **HACS validation** to pass. Merge it.
-5. Tag the merged commit and push the tag:
-
-   ```bash
-   git checkout main && git pull
-   git tag vX.Y.Z
-   git push origin vX.Y.Z
-   ```
-
-6. The **Release** workflow runs automatically. It fails if the tag doesn't match `package.json` or if `CHANGELOG.md` has no section for the version. It then runs every check, builds the bundle, and creates the GitHub release with `ha-compact-todo-card.js` already attached and the changelog section as notes.
+5. Merging the PR into `main` automatically triggers the **Release** workflow.
+   Branches and PRs run validation only. If the version in `package.json` is
+   already published, the workflow skips publication.
+6. The **Release** workflow validates the version and changelog, runs every check,
+   and builds the bundle. It creates the matching tag only after those checks
+   pass and never moves an existing tag. It publishes the GitHub release with
+   `ha-compact-todo-card.js` already attached and the changelog section as notes.
+   To retry a failed release, rerun the failed workflow or select **Actions →
+   Release → Run workflow** on `main` (an existing tag must point to that commit).
 7. Confirm the release lists the `.js` asset. Then, in a Home Assistant instance, choose **HACS → Compact To-Do Card → Update information** and check that the new version is offered.
 
 Don't create releases by hand in the GitHub UI or with `gh release create`. A release published before its `.js` file is attached is reported by HACS as "Repository structure for vX.Y.Z is not compliant", and HACS may cache that result until someone chooses **Update information**.
