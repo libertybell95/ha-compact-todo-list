@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+### Added
+
+- Header eye toggle for completed tasks, hidden by default with no collapsed footer.
+- Completion timestamps on completed rows, when provided by Home Assistant.
+
 ## [0.1.3] - 2026-11-02
 
 ### Security
