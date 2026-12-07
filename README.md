@@ -119,7 +119,7 @@ theme: auto
 | `expand_on_click`   | boolean | `true`          | Tapping the title opens the task. When `false`, only the chevron (›) opens it.                                                                 |
 | `accordion`         | boolean | `true`          | Only one task open at a time.                                                                                                                  |
 | `animate_expansion` | boolean | `true`          | Animate opening and closing a task. Animations are always off when your device has "reduce motion" turned on.                                  |
-| `show_completed`    | boolean | `false`         | Show completed tasks in a "Completed" section you can collapse. Hidden completed tasks are not deleted.                                        |
+| `show_completed`    | boolean | `false`         | Enable a header toggle to show completed tasks, hidden initially. Hidden tasks are not deleted.                                                |
 | `show_task_count`   | boolean | `true`          | Show the number of open tasks in the header.                                                                                                   |
 | `show_add_button`   | boolean | `true`          | Show the **+** button. Hidden automatically if the list doesn't allow new tasks.                                                               |
 | `sort`              | string  | `manual`        | `manual` keeps Home Assistant's order. Other values: `alpha_asc`, `alpha_desc`, `due_asc`, `due_desc`. Tasks with no due date go last.         |
@@ -130,8 +130,8 @@ If an option has the wrong type or is out of range, the card shows Home Assistan
 ## Using the card
 
 - **Add a task:** select **+**, type a title, and press **Enter** or select **Add**. Description and due date fields appear only if your list supports them. Press **Esc** to cancel. In the description box, **Ctrl/⌘ + Enter** saves.
-- **Complete a task:** select its checkbox. The task shows as completed while Home Assistant saves it, then leaves the list (unless `show_completed` is on).
-- **Restore a task:** with `show_completed: true`, clear the checkbox in the **Completed** section.
+- **Complete a task:** select its checkbox. The task shows as completed while Home Assistant saves it, then leaves the active list. Use the header eye toggle to show completed tasks.
+- **Restore a task:** with `show_completed: true`, use the header eye toggle, then clear the checkbox in the **Completed** section.
 - **See details:** select the task's title or chevron. Select it again (or press **Esc**) to close it. **↑** and **↓** move between tasks.
 - **Edit a task:** open the task and select **Edit**. Only the fields you change are sent, so anything else stored on the task stays as it is.
 - **Delete a task:** open the editor, select **Delete**, then confirm.
