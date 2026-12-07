@@ -20,7 +20,8 @@ import { enforceAccordion, pruneExpanded, toggleExpanded } from "./utils/expansi
 import {
   icon,
   mdiAlertCircleOutline,
-  mdiChevronRight,
+  mdiEye,
+  mdiEyeOff,
   mdiClose,
   mdiPlus,
   mdiRefresh,
@@ -82,7 +83,7 @@ export class CompactTodoCard extends LitElement {
     this._expanded = new Set();
     this._adding = false;
     this._formBusy = false;
-    this._completedOpen = true;
+    this._completedOpen = false;
     this._announcement = "";
   }
 
@@ -99,6 +100,7 @@ export class CompactTodoCard extends LitElement {
     if (unknownKeys.length) log.warn("ignoring unknown options", { options: unknownKeys });
     if (this._config && this._config.entity !== next.entity) {
       this.teardown();
+      this._completedOpen = false;
       this._expanded = new Set();
       this._editingKey = undefined;
       this._adding = false;
@@ -366,7 +368,7 @@ export class CompactTodoCard extends LitElement {
     const showAdd = config.show_add_button && caps.create;
     const showCount = config.show_task_count && items !== undefined;
     const showRefresh = !!store && (store.stale || store.mode === "polling" || !!store.loadError);
-    const hasHeader = title !== "" || showAdd || showCount || showRefresh;
+    const hasHeader = title !== "" || showAdd || showCount || showRefresh || config.show_completed;
     const limitHeight = config.scrollable && config.max_height > 0;
 
     return html`
@@ -395,6 +397,20 @@ export class CompactTodoCard extends LitElement {
                         @click=${() => void store?.refresh()}
                       >
                         ${icon(mdiRefresh)}
+                      </button>`
+                    : nothing
+                }
+                ${
+                  config.show_completed
+                    ? html`<button
+                        type="button"
+                        class="icon-button completed-toggle"
+                        aria-label=${this._completedOpen ? "Hide completed tasks" : "Show completed tasks"}
+                        title=${this._completedOpen ? "Hide completed tasks" : "Show completed tasks"}
+                        aria-pressed=${this._completedOpen ? "true" : "false"}
+                        @click=${() => (this._completedOpen = !this._completedOpen)}
+                      >
+                        ${icon(this._completedOpen ? mdiEye : mdiEyeOff)}
                       </button>`
                     : nothing
                 }
@@ -507,7 +523,7 @@ export class CompactTodoCard extends LitElement {
         ? nothing
         : html`<div class="empty" aria-busy="true">Loading tasks…</div>`;
     }
-    const showCompleted = config.show_completed && completed.length > 0;
+    const showCompleted = config.show_completed && this._completedOpen && completed.length > 0;
     return html`
       ${
         active.length === 0
@@ -524,27 +540,14 @@ export class CompactTodoCard extends LitElement {
       }
       ${
         showCompleted
-          ? html`<button
-                type="button"
-                class="section-toggle ${this._completedOpen ? "open" : ""}"
-                aria-expanded=${this._completedOpen ? "true" : "false"}
-                @click=${() => (this._completedOpen = !this._completedOpen)}
-              >
-                ${icon(mdiChevronRight)}
-                <span>Completed</span>
-                <span class="section-count">${completed.length}</span>
-              </button>
-              ${
-                this._completedOpen
-                  ? html`<div class="list completed-list" role="list" aria-label="Completed tasks">
-                      ${repeat(
-                        completed,
-                        (item) => item.key,
-                        (item) => this.renderRow(item, caps),
-                      )}
-                    </div>`
-                  : nothing
-              }`
+          ? html`<div class="completed-heading">Completed (${completed.length})</div>
+              <div class="list completed-list" role="list" aria-label="Completed tasks">
+                ${repeat(
+                  completed,
+                  (item) => item.key,
+                  (item) => this.renderRow(item, caps),
+                )}
+              </div>`
           : nothing
       }
     `;
@@ -681,37 +684,15 @@ export class CompactTodoCard extends LitElement {
         color: var(--ctc-secondary);
         font-size: 14px;
       }
-      .section-toggle {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        width: 100%;
-        min-height: 32px;
-        padding: 0 12px 0 10px;
-        border: none;
+      .completed-heading {
+        padding: 8px 16px;
         border-top: 1px solid var(--ctc-divider);
-        border-bottom: 1px solid var(--ctc-divider);
-        background: none;
         color: var(--ctc-secondary);
         font-size: 13px;
         font-weight: 500;
-        cursor: pointer;
       }
-      .section-toggle:hover {
-        background: var(--ctc-hover);
-      }
-      .section-toggle svg {
-        width: 18px;
-        height: 18px;
-        fill: currentColor;
-        transition: transform var(--ctc-transition);
-      }
-      .section-toggle.open svg {
-        transform: rotate(90deg);
-      }
-      .section-count {
-        margin-inline-start: 4px;
-        font-weight: 400;
+      .completed-toggle[aria-pressed="true"] {
+        color: var(--primary-color);
       }
     `,
   ];
