@@ -171,17 +171,16 @@ export class CompactTodoRow extends LitElement {
           </span>`
         : nothing;
     const chevron = html`<span class="chevron">${icon(mdiChevronRight)}</span>`;
+    const completionLabel = item.completed
+      ? formatTimestamp(item.completed, this.locale)
+      : "Completion time unavailable";
     const completionTime =
       item.status === "completed"
-        ? html`<span class="completion-time"
-            >${item.completed
-              ? formatTimestamp(item.completed, this.locale)
-              : "Completion time unavailable"}</span
-          >`
+        ? html`<span class="completion-time">${completionLabel}</span>`
         : nothing;
+    const summaryTitle = item.summary || html`<em>Untitled</em>`;
     const summary = html`<span class="summary" id=${summaryId}
-      ><span class="summary-title">${item.summary || html`<em>Untitled</em>`}</span
-      >${completionTime}</span
+      ><span class="summary-title">${summaryTitle}</span>${completionTime}</span
     >`;
 
     return html`
