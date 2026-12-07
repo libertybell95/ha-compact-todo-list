@@ -1,12 +1,13 @@
 name: Release
 
-# Triggered by pushing a tag vX.Y.Z (or vX.Y.Z-rc.N for a pre-release).
+# Triggered manually from main or by pushing a version tag.
 # Runs every check, builds the card, then creates the GitHub release with
 # ha-compact-todo-card.js already attached. Creating the release and its asset
 # in one step means HACS never sees a release without the file.
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,36 +16,56 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - name: Require main for manual releases
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo '::error::Manual releases must run from main.'
+          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Verify tag matches package.json version
-        env:
-          TAG: ${{ github.ref_name }}
+      - name: Determine and validate release version
         run: |
           VERSION="v$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "$VERSION" ]; then
-            echo "::error::Tag $TAG does not match package.json version $VERSION"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
             exit 1
           fi
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::Invalid release version $VERSION"
+            exit 1
+          fi
+          echo "TAG=$VERSION" >> "$GITHUB_ENV"
       - name: Full check (types, lint, format, tests, build)
         run: npm run check
       - name: Extract release notes from CHANGELOG.md
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           awk -v v="${TAG#v}" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
             echo "::error::CHANGELOG.md has no section for ${TAG#v}"
             exit 1
           fi
+      - name: Create tag for manual release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          # A lightweight tag is created only after validation and build succeed.
+          # Never move an existing tag; permit retry only for the same commit.
+          git fetch --tags origin
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            if [ "$(git rev-list -n 1 "$TAG")" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag $TAG already points to another commit"
+              exit 1
+            fi
+          else
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
       - name: Create release with bundle attached
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           PRERELEASE=""
           case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac
