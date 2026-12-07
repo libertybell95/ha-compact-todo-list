@@ -119,7 +119,7 @@ theme: auto
 | `expand_on_click`   | boolean | `true`          | Tapping the title opens the task. When `false`, only the chevron (›) opens it.                                                                 |
 | `accordion`         | boolean | `true`          | Only one task open at a time.                                                                                                                  |
 | `animate_expansion` | boolean | `true`          | Animate opening and closing a task. Animations are always off when your device has "reduce motion" turned on.                                  |
-| `show_completed`    | boolean | `false`         | Enable a header toggle to show completed tasks, hidden initially. Hidden tasks are not deleted.                                          |
+| `show_completed`    | boolean | `false`         | Enable a header toggle to show completed tasks, hidden initially. Hidden tasks are not deleted.                                                |
 | `show_task_count`   | boolean | `true`          | Show the number of open tasks in the header.                                                                                                   |
 | `show_add_button`   | boolean | `true`          | Show the **+** button. Hidden automatically if the list doesn't allow new tasks.                                                               |
 | `sort`              | string  | `manual`        | `manual` keeps Home Assistant's order. Other values: `alpha_asc`, `alpha_desc`, `due_asc`, `due_desc`. Tasks with no due date go last.         |
