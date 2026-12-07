@@ -5,6 +5,8 @@ export {
   mdiChevronDown,
   mdiChevronRight,
   mdiClose,
+  mdiEye,
+  mdiEyeOff,
   mdiPlus,
   mdiRefresh,
 } from "@mdi/js";
