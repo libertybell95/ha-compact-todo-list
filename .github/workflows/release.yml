@@ -1,25 +1,29 @@
 name: Release
 
-# Triggered manually from main or by pushing a version tag.
+# Production releases run on main merges; manual runs allow recovery.
 # Runs every check, builds the card, then creates the GitHub release with
 # ha-compact-todo-card.js already attached. Creating the release and its asset
 # in one step means HACS never sees a release without the file.
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Require main for manual releases
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+      - name: Require main for releases
+        if: github.ref != 'refs/heads/main'
         run: |
-          echo '::error::Manual releases must run from main.'
+          echo '::error::Releases must run from main.'
           exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,26 +34,37 @@ jobs:
       - name: Determine and validate release version
         run: |
           VERSION="v$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "$VERSION" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
-            exit 1
-          fi
           if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
             echo "::error::Invalid release version $VERSION"
             exit 1
           fi
           echo "TAG=$VERSION" >> "$GITHUB_ENV"
+      - name: Check whether version is already published
+        id: publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Fail on API errors rather than treating them as an unpublished version.
+          PUBLISHED=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -Fxq "$TAG" <<< "$PUBLISHED"; then
+            echo "Release $TAG already exists; no publication needed."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Full check (types, lint, format, tests, build)
+        if: steps.publication.outputs.needed == 'true'
         run: npm run check
       - name: Extract release notes from CHANGELOG.md
+        if: steps.publication.outputs.needed == 'true'
         run: |
           awk -v v="${TAG#v}" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
             echo "::error::CHANGELOG.md has no section for ${TAG#v}"
             exit 1
           fi
-      - name: Create tag for manual release
-        if: github.event_name == 'workflow_dispatch'
+      - name: Create release tag
+        if: steps.publication.outputs.needed == 'true'
         run: |
           # A lightweight tag is created only after validation and build succeed.
           # Never move an existing tag; permit retry only for the same commit.
@@ -64,6 +79,7 @@ jobs:
             git push origin "refs/tags/$TAG"
           fi
       - name: Create release with bundle attached
+        if: steps.publication.outputs.needed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
