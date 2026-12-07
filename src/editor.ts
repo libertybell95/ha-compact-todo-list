@@ -36,7 +36,7 @@ const HELPERS: Record<string, string> = {
   row_height: `Height of a collapsed task in pixels (${ROW_HEIGHT_MIN}–${ROW_HEIGHT_MAX}). Default ${DEFAULTS.row_height}.`,
   max_height: "Maximum height of the task list in pixels. 0 means no limit; otherwise at least 72.",
   expand_on_click: "When off, only the chevron button expands a task.",
-  show_completed: "Completed tasks appear in a collapsible section below open tasks.",
+  show_completed: "Enable the header toggle for completed tasks (hidden initially).",
   sort: "“Manual” keeps the order from Home Assistant.",
 };
 

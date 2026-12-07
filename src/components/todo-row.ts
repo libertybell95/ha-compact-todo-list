@@ -164,14 +164,23 @@ export class CompactTodoRow extends LitElement {
     const canCheck = this.caps.update && !removing;
     const checkLabel = `Mark “${item.summary || "untitled task"}” as ${completed ? "not completed" : "completed"}`;
 
-    const due = item.due
-      ? html`<span class="due ${overdue ? "overdue" : ""}">
-          ${overdue ? html`<span class="visually-hidden">Overdue, due </span>` : nothing}${formatDueShort(item.due, this.locale)}
-        </span>`
-      : nothing;
+    const due =
+      item.status !== "completed" && item.due
+        ? html`<span class="due ${overdue ? "overdue" : ""}">
+            ${overdue ? html`<span class="visually-hidden">Overdue, due </span>` : nothing}${formatDueShort(item.due, this.locale)}
+          </span>`
+        : nothing;
     const chevron = html`<span class="chevron">${icon(mdiChevronRight)}</span>`;
+    const completionLabel = item.completed
+      ? formatTimestamp(item.completed, this.locale)
+      : "Completion time unavailable";
+    const completionTime =
+      item.status === "completed"
+        ? html`<span class="completion-time">${completionLabel}</span>`
+        : nothing;
+    const summaryTitle = item.summary || html`<em>Untitled</em>`;
     const summary = html`<span class="summary" id=${summaryId}
-      >${item.summary || html`<em>Untitled</em>`}</span
+      ><span class="summary-title">${summaryTitle}</span>${completionTime}</span
     >`;
 
     return html`
@@ -377,7 +386,15 @@ export class CompactTodoRow extends LitElement {
       }
       .completed .summary {
         color: var(--ctc-secondary);
+      }
+      .completed .summary-title {
         text-decoration: line-through;
+      }
+      .completion-time {
+        display: block;
+        font-size: 12px;
+        color: var(--ctc-secondary);
+        font-weight: 400;
       }
       .due,
       .status {

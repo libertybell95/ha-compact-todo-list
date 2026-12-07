@@ -79,9 +79,18 @@ describe("rendering", () => {
       animate_expansion: false,
     });
     await settle();
-    expect(root().querySelector(".section-toggle")!.textContent).toContain("Completed");
+    expect(root().querySelector(".completed-heading")).toBeNull();
+    expect(rows().some((r) => r.item.summary === "Old task")).toBe(false);
+    root().querySelector<HTMLButtonElement>(".completed-toggle")!.click();
+    await settle();
+    expect(root().querySelector(".completed-heading")!.textContent).toContain("Completed");
     const completed = row("Old task");
     expect(inRow<HTMLInputElement>(completed, "input")!.checked).toBe(true);
+    expect(inRow(completed, ".completion-time")).not.toBeNull();
+    root().querySelector<HTMLButtonElement>(".completed-toggle")!.click();
+    await settle();
+    expect(root().querySelector(".completed-heading")).toBeNull();
+    expect(rows().some((r) => r.item.summary === "Old task")).toBe(false);
   });
 
   it("renders task text as text, never as HTML", async () => {
@@ -144,6 +153,8 @@ describe("interaction", () => {
 
   it("restores a completed task when completed tasks are shown", async () => {
     const mock = await mount({ show_completed: true });
+    root().querySelector<HTMLButtonElement>(".completed-toggle")!.click();
+    await settle();
     inRow<HTMLInputElement>(row("Old task"), "input.checkbox")!.click();
     await settle();
     expect(mock.callService).toHaveBeenCalledWith(
