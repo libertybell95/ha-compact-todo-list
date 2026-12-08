@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Fixed
+
+- Reconcile missed live task updates on entity changes, every 30 seconds and on
+  reconnect without reloading the dashboard.
+- Ignore stale refresh responses when newer list data has already arrived.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

@@ -39,10 +39,10 @@ These were checked against the Home Assistant source (`homeassistant/components/
 
 ## Sync model (`TodoStore`)
 
-- **Live mode.** On start, the store subscribes with `todo/item/subscribe`. Home Assistant sends the full list right away and after every change, whatever made it. If the connection drops, the WebSocket library resubscribes, and the new full list clears the "stale" flag.
+- **Live mode.** On start, the store subscribes with `todo/item/subscribe`. Home Assistant sends the full list right away and after every change, whatever made it. Entity changes also trigger a debounced refresh, and a 30-second safety refresh runs even in live mode. Reconnection triggers immediate reconciliation; older refresh responses cannot overwrite newer pushed data.
 - **Fallback mode.** If subscribing fails, the store fetches the list once with `todo.get_items`. After that it refreshes:
   - when the entity's state object changes (debounced 300 ms),
-  - every 5 minutes,
+  - every 30 seconds,
   - and when the connection returns.
 
   It retries the subscription with exponential backoff (30 s, doubling, up to 10 min). If Home Assistant doesn't recognize the subscription command at all, it doesn't retry.

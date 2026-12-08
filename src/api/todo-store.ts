@@ -28,7 +28,7 @@ export interface PendingOp {
 export interface StoreOptions {
   /** How long to wait for a write to show up before forcing a refresh. */
   reconcileMs: number;
-  /** Refresh interval while in polling mode. */
+  /** Safety reconciliation interval in both live and polling modes. */
   pollMs: number;
   retryBaseMs: number;
   retryMaxMs: number;
@@ -36,7 +36,7 @@ export interface StoreOptions {
 
 const DEFAULT_OPTIONS: StoreOptions = {
   reconcileMs: 5_000,
-  pollMs: 5 * 60_000,
+  pollMs: 30_000,
   retryBaseMs: 30_000,
   retryMaxMs: 10 * 60_000,
 };
@@ -62,6 +62,9 @@ export class TodoStore {
   private pollTimer?: ReturnType<typeof setInterval>;
   private debounceTimer?: ReturnType<typeof setTimeout>;
   private retryAttempt = 0;
+  private connected = true;
+  private revision = 0;
+  private refreshSequence = 0;
 
   constructor(
     private readonly api: TodoApi,
@@ -79,6 +82,8 @@ export class TodoStore {
     this.stop();
     const gen = ++this.generation;
     this.mode = "connecting";
+    this.retryAttempt = 0;
+    this.startPolling();
     log.debug("subscribing", { entity: this.entityId });
     void this.subscribe(gen);
   }
@@ -109,8 +114,7 @@ export class TodoStore {
       this.unsubscribe = unsub;
       this.mode = "live";
       this.retryAttempt = 0;
-      clearInterval(this.pollTimer);
-      this.pollTimer = undefined;
+      // Keep a safety refresh running even when the subscription looks healthy.
       log.debug("subscribed", { entity: this.entityId });
       this.onChange();
     } catch (err) {
@@ -129,7 +133,9 @@ export class TodoStore {
 
   private startPolling(): void {
     clearInterval(this.pollTimer);
-    this.pollTimer = setInterval(() => void this.refresh(), this.options.pollMs);
+    this.pollTimer = setInterval(() => {
+      if (this.connected) void this.refresh();
+    }, this.options.pollMs);
   }
 
   private scheduleRetry(gen: number): void {
@@ -147,11 +153,16 @@ export class TodoStore {
   /** Fetches the full list once. Used for fallback, manual refresh and reconciliation. */
   async refresh(): Promise<void> {
     const gen = this.generation;
+    const revision = this.revision;
+    const sequence = ++this.refreshSequence;
+    const current = () =>
+      gen === this.generation && revision === this.revision && sequence === this.refreshSequence;
+    if (!this.connected || this.mode === "idle") return;
     try {
       const payload = await this.api.getItems();
-      if (gen === this.generation) this.receive(payload);
+      if (current()) this.receive(payload);
     } catch (err) {
-      if (gen !== this.generation) return;
+      if (!current()) return;
       this.loadError = toCardError(err, "load tasks");
       this.stale = this.items !== undefined;
       log.warn("refresh failed", { entity: this.entityId, kind: this.loadError.kind });
@@ -170,6 +181,7 @@ export class TodoStore {
       this.onChange();
       return;
     }
+    this.revision++;
     this.items = preserveIdentity(this.items, next);
     this.loadError = undefined;
     this.stale = false;
@@ -180,19 +192,23 @@ export class TodoStore {
 
   /** Call when the dashboard connection state changes. */
   setConnected(connected: boolean): void {
-    if (!connected && !this.stale && this.items) {
-      this.stale = true;
-      this.onChange();
-    } else if (connected && this.stale && this.mode === "polling") {
+    const wasConnected = this.connected;
+    this.connected = connected;
+    if (!connected) {
+      this.refreshSequence++;
+      clearTimeout(this.debounceTimer);
+      if (!this.stale && this.items) {
+        this.stale = true;
+        this.onChange();
+      }
+    } else if (!wasConnected || this.stale) {
       void this.refresh();
     }
-    // In live mode the websocket library resubscribes after reconnecting and
-    // Home Assistant pushes the full list, which clears `stale`.
   }
 
-  /** Call when the entity's state object changes. Only used while polling. */
+  /** Reconcile entity changes even if a live subscription missed an update. */
   entityChanged(): void {
-    if (this.mode !== "polling") return;
+    if (this.mode === "idle" || !this.connected) return;
     clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => void this.refresh(), 300);
   }

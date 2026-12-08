@@ -105,7 +105,7 @@ describe("TodoStore subscription", () => {
     expect(mock.callService.mock.calls.length).toBe(calls + 1);
   });
 
-  it("refreshes on entity state changes only while polling (debounced)", async () => {
+  it("refreshes on entity state changes while polling (debounced)", async () => {
     vi.useFakeTimers();
     const mock = new MockHass({ subscribeError: { code: "unknown_command" } });
     const { store } = setup(mock);
@@ -116,6 +116,73 @@ describe("TodoStore subscription", () => {
     store.entityChanged();
     await vi.advanceTimersByTimeAsync(400);
     expect(mock.callService.mock.calls.length).toBe(calls + 1);
+    store.stop();
+  });
+
+  it("reconciles external adds and completion when live updates are lost", async () => {
+    vi.useFakeTimers();
+    const { store, mock } = setup();
+    store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    mock.items.push({ uid: "z", summary: "External task", status: "needs_action" });
+    store.entityChanged();
+    store.entityChanged();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(store.items?.find((i) => i.uid === "z")?.summary).toBe("External task");
+    expect(mock.callService).toHaveBeenCalledTimes(1);
+    mock.items[0].status = "completed";
+    store.entityChanged();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(store.items?.[0].status).toBe("completed");
+    store.stop();
+  });
+
+  it("reconciles same-count edits and removals with the safety timer", async () => {
+    vi.useFakeTimers();
+    const { store, mock } = setup();
+    store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    mock.items[0].summary = "External rename";
+    mock.items = mock.items.filter((i) => i.uid !== "f");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(store.items?.[0].summary).toBe("External rename");
+    expect(store.items?.some((i) => i.uid === "f")).toBe(false);
+    store.stop();
+    const calls = mock.callService.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mock.callService).toHaveBeenCalledTimes(calls);
+  });
+
+  it("refreshes on reconnect even without a subscription push", async () => {
+    vi.useFakeTimers();
+    const { store, mock } = setup();
+    store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    store.setConnected(false);
+    mock.items[0].summary = "Offline edit";
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mock.callService).not.toHaveBeenCalled();
+    store.setConnected(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.items?.[0].summary).toBe("Offline edit");
+    expect(store.stale).toBe(false);
+    store.stop();
+  });
+
+  it("does not overwrite a newer push with an older refresh response", async () => {
+    const { store, mock } = setup();
+    store.start();
+    await flush();
+    const oldPayload = mock.payload();
+    mock.callService.mockImplementationOnce(async () => {
+      await flush();
+      return { context: {}, response: { [mock.entityId]: oldPayload } };
+    });
+    const refresh = store.refresh();
+    mock.items[0].summary = "Newer push";
+    mock.push();
+    await refresh;
+    expect(store.items?.[0].summary).toBe("Newer push");
     store.stop();
   });
 
